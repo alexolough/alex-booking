@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register | Alex O'Loughlin Booking</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="header">
+    <nav class="nav">
+      <a href="/" class="logo">
+        <div class="logo-mark">AO</div>
+        <span>Alex O'Loughlin</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="/">Home</a></li>
+        <li><a href="/login">Client Login</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <section class="section" style="max-width:420px;margin:3rem auto">
+    <h1 class="section-title" style="text-align:center">Create Account</h1>
+    <p class="section-subtitle" style="text-align:center">Register to request bookings</p>
+
+    <form id="reg-form" class="card">
+      <div class="form-group">
+        <label>Full Name *</label>
+        <input type="text" name="full_name" class="form-control" required>
+      </div>
+      <div class="form-group">
+        <label>Email *</label>
+        <input type="email" name="email" class="form-control" required>
+      </div>
+      <div class="form-group">
+        <label>Phone</label>
+        <input type="tel" name="phone" class="form-control">
+      </div>
+      <div class="form-group">
+        <label>Password *</label>
+        <input type="password" name="password" class="form-control" required minlength="8">
+      </div>
+      <div class="form-group">
+        <label>Preferred Language</label>
+        <select name="preferred_language" class="form-control">
+          <option value="en">English</option>
+          <option value="es">Español</option>
+          <option value="fr">Français</option>
+          <option value="de">Deutsch</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%">Create Account</button>
+      <div id="reg-msg" class="hidden" style="margin-top:1rem"></div>
+      <p style="text-align:center;margin-top:1.5rem;font-size:0.9rem;color:var(--text-secondary)">
+        Already have an account? <a href="/login">Log in</a>
+      </p>
+    </form>
+  </section>
+
+  <script>
+    document.getElementById('reg-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target));
+      const msg = document.getElementById('reg-msg');
+      try {
+        const res = await fetch('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        const json = await res.json();
+        if (json.success) {
+          msg.className = 'alert alert-success';
+          msg.textContent = json.message;
+          msg.classList.remove('hidden');
+          setTimeout(() => location.href = '/login', 1500);
+        } else {
+          msg.className = 'alert alert-error';
+          msg.textContent = json.error || 'Registration failed';
+          msg.classList.remove('hidden');
+        }
+      } catch (err) {
+        msg.className = 'alert alert-error';
+        msg.textContent = 'Network error';
+        msg.classList.remove('hidden');
+      }
+    });
+  </script>
+</body>
+</html>

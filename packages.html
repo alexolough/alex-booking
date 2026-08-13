@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Packages | Alex O'Loughlin Booking</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="header">
+    <nav class="nav">
+      <a href="/" class="logo">
+        <div class="logo-mark">AO</div>
+        <span>Alex O'Loughlin</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="/">Home</a></li>
+        <li><a href="/about">About</a></li>
+        <li><a href="/packages" class="active">Packages</a></li>
+        <li><a href="/book">Book Now</a></li>
+        <li><a href="/login">Client Login</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <section class="section">
+    <h1 class="section-title">Booking Packages</h1>
+    <p class="section-subtitle">All bookings require admin approval. Payment via Bitcoin or bank transfer after confirmation.</p>
+    <div class="grid grid-3" id="packages-list">
+      <p style="color:var(--text-muted)">Loading packages...</p>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>&copy; 2026 Alex O'Loughlin Official Booking & Management.</p>
+  </footer>
+
+  <script src="/js/app.js"></script>
+  <script>
+    fetch('/api/packages')
+      .then(r => r.json())
+      .then(data => {
+        const el = document.getElementById('packages-list');
+        if (!data.packages?.length) {
+          el.innerHTML = '<p>No packages available at this time.</p>';
+          return;
+        }
+        el.innerHTML = data.packages.map(p => `
+          <div class="card">
+            <h3>${p.name}</h3>
+            <p style="color:var(--text-secondary);font-size:0.95rem;min-height:4.5em">${p.description || ''}</p>
+            <div class="price">$${Number(p.price_usd).toLocaleString()} <span>USD</span></div>
+            <p style="color:var(--text-muted);font-size:0.85rem;margin:0.5rem 0 1.25rem">
+              ${p.duration_minutes} minutes · Max ${p.max_guests} guest${p.max_guests > 1 ? 's' : ''}
+            </p>
+            <a href="/book?package=${p.id}" class="btn btn-primary" style="width:100%">Request This Package</a>
+          </div>
+        `).join('');
+      })
+      .catch(() => {
+        document.getElementById('packages-list').innerHTML = '<p class="alert alert-error">Failed to load packages.</p>';
+      });
+  </script>
+</body>
+</html>

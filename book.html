@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Request Booking | Alex O'Loughlin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="header">
+    <nav class="nav">
+      <a href="/" class="logo">
+        <div class="logo-mark">AO</div>
+        <span>Alex O'Loughlin</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="/">Home</a></li>
+        <li><a href="/about">About</a></li>
+        <li><a href="/packages">Packages</a></li>
+        <li><a href="/book" class="active">Book Now</a></li>
+        <li><a href="/login">Client Login</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <section class="section" style="max-width:640px">
+    <h1 class="section-title">Request a Booking</h1>
+    <p class="section-subtitle">All requests are reviewed by management. You will be notified by email once a decision is made.</p>
+
+    <div id="auth-required" class="card alert alert-info hidden">
+      You must be logged in to submit a booking request.
+      <div style="margin-top:1rem">
+        <a href="/login" class="btn btn-primary btn-sm">Log In</a>
+        <a href="/register" class="btn btn-outline btn-sm" style="margin-left:0.5rem">Create Account</a>
+      </div>
+    </div>
+
+    <form id="book-form" class="card hidden">
+      <div class="form-group">
+        <label>Select Package *</label>
+        <select name="package_id" id="package_id" class="form-control" required></select>
+      </div>
+      <div class="form-group">
+        <label>Preferred Date</label>
+        <input type="date" name="event_date" class="form-control">
+      </div>
+      <div class="form-group">
+        <label>Event Location / City</label>
+        <input type="text" name="event_location" class="form-control" placeholder="e.g. Los Angeles, CA or Sydney, Australia">
+      </div>
+      <div class="form-group">
+        <label>Special Requests / Details</label>
+        <textarea name="special_requests" class="form-control" placeholder="Any additional information about the event..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Preferred Payment Method *</label>
+        <select name="payment_method" class="form-control" required>
+          <option value="">Select...</option>
+          <option value="bitcoin">Bitcoin</option>
+          <option value="bank_transfer">Bank Transfer</option>
+        </select>
+      </div>
+      <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:1.5rem">
+        Payment details will be provided after your request is approved. Do not send payment until confirmed.
+      </p>
+      <button type="submit" class="btn btn-primary" style="width:100%">Submit Booking Request</button>
+      <div id="book-msg" class="hidden" style="margin-top:1rem"></div>
+    </form>
+  </section>
+
+  <footer class="footer">
+    <p>&copy; 2026 Alex O'Loughlin Official Booking & Management.</p>
+  </footer>
+
+  <script src="/js/app.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const preselect = params.get('package');
+
+    async function init() {
+      const user = await checkAuth();
+      if (!user) {
+        document.getElementById('auth-required').classList.remove('hidden');
+        return;
+      }
+      document.getElementById('book-form').classList.remove('hidden');
+
+      const res = await fetch('/api/packages');
+      const data = await res.json();
+      const select = document.getElementById('package_id');
+      select.innerHTML = '<option value="">Select a package...</option>' +
+        (data.packages || []).map(p => 
+          `<option value="${p.id}" ${preselect == p.id ? 'selected' : ''}>${p.name} — $${Number(p.price_usd).toLocaleString()}</option>`
+        ).join('');
+    }
+
+    document.getElementById('book-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const data = Object.fromEntries(new FormData(form));
+      const msg = document.getElementById('book-msg');
+      try {
+        const res = await fetch('/api/bookings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        const json = await res.json();
+        if (json.success) {
+          msg.className = 'alert alert-success';
+          msg.innerHTML = `
+            <strong>${json.message}</strong><br>
+            Booking ID: #${json.booking_id}<br><br>
+            <strong>Payment Info (${json.payment_info.method}):</strong><br>
+            ${json.payment_info.wallet || json.payment_info.details || ''}<br>
+            <em>${json.payment_info.note}</em>
+          `;
+          form.reset();
+        } else {
+          msg.className = 'alert alert-error';
+          msg.textContent = json.error || 'Failed to submit';
+        }
+        msg.classList.remove('hidden');
+      } catch (err) {
+        msg.className = 'alert alert-error';
+        msg.textContent = 'Network error';
+        msg.classList.remove('hidden');
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>

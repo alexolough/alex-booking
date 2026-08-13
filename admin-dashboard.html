@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard | Alex O'Loughlin Booking</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="header">
+    <nav class="nav">
+      <a href="/" class="logo">
+        <div class="logo-mark">AO</div>
+        <span>Admin Portal</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="/admin" class="active">Dashboard</a></li>
+        <li><a href="#" id="logout-btn">Logout</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="dashboard">
+    <aside class="sidebar">
+      <p style="font-weight:600;margin-bottom:1rem;color:var(--gold)">Management</p>
+      <ul class="sidebar-nav">
+        <li><a href="#" class="active" data-view="overview">Overview</a></li>
+        <li><a href="#" data-view="bookings">Bookings</a></li>
+        <li><a href="#" data-view="inquiries">Inquiries</a></li>
+        <li><a href="#" data-view="packages">Packages</a></li>
+        <li><a href="#" data-view="logs">Activity Logs</a></li>
+      </ul>
+    </aside>
+
+    <main>
+      <div id="view-overview">
+        <h1 class="section-title">Dashboard Overview</h1>
+        <div class="stat-cards" id="stats"></div>
+      </div>
+
+      <div id="view-bookings" class="hidden">
+        <h1 class="section-title">Booking Management</h1>
+        <p class="section-subtitle">Approve, reject or update payment status.</p>
+        <div id="bookings-table"></div>
+      </div>
+
+      <div id="view-inquiries" class="hidden">
+        <h1 class="section-title">Inquiries & Logs</h1>
+        <div id="inquiries-table"></div>
+      </div>
+
+      <div id="view-packages" class="hidden">
+        <h1 class="section-title">Packages</h1>
+        <div id="packages-admin"></div>
+      </div>
+
+      <div id="view-logs" class="hidden">
+        <h1 class="section-title">Activity Logs</h1>
+        <div id="logs-table"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    let currentUser = null;
+
+    async function init() {
+      currentUser = await checkAuth();
+      if (!currentUser || currentUser.role !== 'admin') {
+        location.href = '/login';
+        return;
+      }
+      loadOverview();
+      setupNav();
+    }
+
+    function setupNav() {
+      document.querySelectorAll('[data-view]').forEach(el => {
+        el.addEventListener('click', (e) => {
+          e.preventDefault();
+          document.querySelectorAll('[data-view]').forEach(a => a.classList.remove('active'));
+          el.classList.add('active');
+          document.querySelectorAll('[id^="view-"]').forEach(v => v.classList.add('hidden'));
+          document.getElementById('view-' + el.dataset.view).classList.remove('hidden');
+          if (el.dataset.view === 'bookings') loadBookings();
+          if (el.dataset.view === 'inquiries') loadInquiries();
+          if (el.dataset.view === 'packages') loadPackages();
+          if (el.dataset.view === 'logs') loadLogs();
+          if (el.dataset.view === 'overview') loadOverview();
+        });
+      });
+    }
+
+    async function loadOverview() {
+      const res = await fetch('/api/admin/stats');
+      const { stats } = await res.json();
+      document.getElementById('stats').innerHTML = `
+        <div class="stat-card"><div class="label">Total Bookings</div><div class="value">${stats.total_bookings}</div></div>
+        <div class="stat-card"><div class="label">Pending</div><div class="value">${stats.pending_bookings}</div></div>
+        <div class="stat-card"><div class="label">Approved</div><div class="value">${stats.approved_bookings}</div></div>
+        <div class="stat-card"><div class="label">Clients</div><div class="value">${stats.total_clients}</div></div>
+        <div class="stat-card"><div class="label">New Inquiries</div><div class="value">${stats.new_inquiries}</div></div>
+        <div class="stat-card"><div class="label">Approved Value</div><div class="value">$${Number(stats.total_revenue_potential).toLocaleString()}</div></div>
+      `;
+    }
+
+    async function loadBookings() {
+      const res = await fetch('/api/admin/bookings');
+      const { bookings } = await res.json();
+      document.getElementById('bookings-table').innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th><th>Client</th><th>Package</th><th>Date</th><th>Payment</th><th>Status</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${(bookings || []).map(b => `
+                <tr>
+                  <td>#${b.id}</td>
+                  <td>${b.full_name}<br><small style="color:var(--text-muted)">${b.email}</small></td>
+                  <td>${b.package_name}<br><small>$${Number(b.price_usd).toLocaleString()}</small></td>
+                  <td>${b.event_date || '—'}<br><small>${b.event_location || ''}</small></td>
+                  <td>${b.payment_method}<br><span class="badge badge-${b.payment_status === 'confirmed' ? 'approved' : 'pending'}">${b.payment_status}</span></td>
+                  <td><span class="badge badge-${b.status}">${b.status}</span></td>
+                  <td>
+                    ${b.status === 'pending' ? `
+                      <button class="btn btn-primary btn-sm" onclick="updateBooking(${b.id}, 'approved')">Approve</button>
+                      <button class="btn btn-outline btn-sm" onclick="updateBooking(${b.id}, 'rejected')" style="margin-top:4px">Reject</button>
+                    ` : ''}
+                    ${b.payment_status !== 'confirmed' ? `
+                      <button class="btn btn-outline btn-sm" onclick="updatePayment(${b.id})" style="margin-top:4px">Mark Paid</button>
+                    ` : ''}
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    async function updateBooking(id, status) {
+      const notes = prompt('Admin notes (optional):') || '';
+      await fetch(`/api/admin/bookings/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, admin_notes: notes })
+      });
+      loadBookings();
+      loadOverview();
+    }
+
+    async function updatePayment(id) {
+      await fetch(`/api/admin/bookings/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ payment_status: 'confirmed' })
+      });
+      loadBookings();
+    }
+
+    async function loadInquiries() {
+      const res = await fetch('/api/admin/inquiries');
+      const { inquiries } = await res.json();
+      document.getElementById('inquiries-table').innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Name</th><th>Email</th><th>Message</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              ${(inquiries || []).map(i => `
+                <tr>
+                  <td>${new Date(i.created_at).toLocaleString()}</td>
+                  <td>${i.name}</td>
+                  <td>${i.email}</td>
+                  <td style="max-width:280px">${i.message}</td>
+                  <td><span class="badge badge-${i.status === 'new' ? 'new' : 'approved'}">${i.status}</span></td>
+                  <td>${i.status === 'new' ? `<button class="btn btn-outline btn-sm" onclick="markInquiry(${i.id})">Mark Read</button>` : ''}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    async function markInquiry(id) {
+      await fetch(`/api/admin/inquiries/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'read' })
+      });
+      loadInquiries();
+    }
+
+    async function loadPackages() {
+      const res = await fetch('/api/admin/packages');
+      const { packages } = await res.json();
+      document.getElementById('packages-admin').innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Name</th><th>Price</th><th>Duration</th><th>Max Guests</th><th>Active</th></tr></thead>
+            <tbody>
+              ${(packages || []).map(p => `
+                <tr>
+                  <td>${p.name}</td>
+                  <td>$${Number(p.price_usd).toLocaleString()}</td>
+                  <td>${p.duration_minutes} min</td>
+                  <td>${p.max_guests}</td>
+                  <td>${p.is_active ? 'Yes' : 'No'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    async function loadLogs() {
+      const res = await fetch('/api/admin/logs');
+      const { logs } = await res.json();
+      document.getElementById('logs-table').innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Details</th></tr></thead>
+            <tbody>
+              ${(logs || []).map(l => `
+                <tr>
+                  <td>${new Date(l.created_at).toLocaleString()}</td>
+                  <td>${l.full_name || 'System'}</td>
+                  <td>${l.action}</td>
+                  <td>${l.details || ''}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    document.getElementById('logout-btn').addEventListener('click', async (e) => {
+      e.preventDefault();
+      await fetch('/api/logout', { method: 'POST' });
+      location.href = '/';
+    });
+
+    init();
+  </script>
+</body>
+</html>

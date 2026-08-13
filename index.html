@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alex O'Loughlin | Official Booking & Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="header">
+    <nav class="nav">
+      <a href="/" class="logo">
+        <div class="logo-mark">AO</div>
+        <span>Alex O'Loughlin</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="/" class="active">Home</a></li>
+        <li><a href="/about">About</a></li>
+        <li><a href="/packages">Packages</a></li>
+        <li><a href="/book">Book Now</a></li>
+        <li><a href="/login" id="nav-login">Client Login</a></li>
+        <li><a href="/admin" id="nav-admin" class="hidden">Admin</a></li>
+      </ul>
+      <div class="lang-switch">
+        <button data-lang="en" class="active">EN</button>
+        <button data-lang="es">ES</button>
+        <button data-lang="fr">FR</button>
+      </div>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h1>Official Booking &<br>Management Portal</h1>
+    <p>Request personal appearances and exclusive fan meet-and-greets with Alex O'Loughlin. Professional management for private events, VIP experiences and more.</p>
+    <div class="hero-actions">
+      <a href="/packages" class="btn btn-primary">View Packages</a>
+      <a href="/book" class="btn btn-outline">Request Booking</a>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2 class="section-title">Featured Experiences</h2>
+    <p class="section-subtitle">Curated packages for fans and organizers. All requests require approval.</p>
+    <div class="grid grid-3" id="packages-preview">
+      <!-- Filled by JS -->
+    </div>
+    <div style="text-align:center;margin-top:2rem">
+      <a href="/packages" class="btn btn-outline">See All Packages</a>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="card" style="text-align:center;padding:3rem">
+      <h2 class="section-title">Have a question?</h2>
+      <p class="section-subtitle" style="margin-bottom:1.5rem">Send an inquiry and our management team will respond promptly.</p>
+      <form id="inquiry-form" style="max-width:500px;margin:0 auto;text-align:left">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" name="name" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" name="email" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label>Phone (optional)</label>
+          <input type="tel" name="phone" class="form-control">
+        </div>
+        <div class="form-group">
+          <label>Message</label>
+          <textarea name="message" class="form-control" required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%">Submit Inquiry</button>
+        <div id="inquiry-msg" class="hidden" style="margin-top:1rem"></div>
+      </form>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>&copy; 2026 Alex O'Loughlin Official Booking & Management. All rights reserved.</p>
+    <p style="margin-top:0.5rem">Professional management portal for personal appearances and fan experiences.</p>
+  </footer>
+
+  <script src="/js/app.js"></script>
+  <script>
+    // Load packages preview
+    fetch('/api/packages')
+      .then(r => r.json())
+      .then(data => {
+        const container = document.getElementById('packages-preview');
+        container.innerHTML = (data.packages || []).slice(0, 3).map(p => `
+          <div class="card">
+            <h3>${p.name}</h3>
+            <p style="color:var(--text-secondary);font-size:0.95rem">${p.description?.substring(0, 120)}...</p>
+            <div class="price">$${Number(p.price_usd).toLocaleString()} <span>/ session</span></div>
+            <p style="color:var(--text-muted);font-size:0.85rem;margin-top:0.5rem">${p.duration_minutes} min · Up to ${p.max_guests} guests</p>
+            <a href="/book?package=${p.id}" class="btn btn-primary btn-sm" style="margin-top:1rem">Request</a>
+          </div>
+        `).join('');
+      });
+
+    // Inquiry form
+    document.getElementById('inquiry-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const data = Object.fromEntries(new FormData(form));
+      const msg = document.getElementById('inquiry-msg');
+      try {
+        const res = await fetch('/api/inquiry', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        const json = await res.json();
+        if (json.success) {
+          msg.className = 'alert alert-success';
+          msg.textContent = json.message;
+          form.reset();
+        } else {
+          msg.className = 'alert alert-error';
+          msg.textContent = json.error || 'Something went wrong';
+        }
+        msg.classList.remove('hidden');
+      } catch (err) {
+        msg.className = 'alert alert-error';
+        msg.textContent = 'Network error. Please try again.';
+        msg.classList.remove('hidden');
+      }
+    });
+  </script>
+</body>
+</html>

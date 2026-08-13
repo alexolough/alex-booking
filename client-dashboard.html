@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Client Portal | Alex O'Loughlin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="header">
+    <nav class="nav">
+      <a href="/" class="logo">
+        <div class="logo-mark">AO</div>
+        <span>Alex O'Loughlin</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="/client" class="active">My Portal</a></li>
+        <li><a href="/book">New Booking</a></li>
+        <li><a href="#" id="logout-btn">Logout</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="dashboard">
+    <aside class="sidebar">
+      <p style="font-weight:600;margin-bottom:1rem" id="welcome">Welcome</p>
+      <ul class="sidebar-nav">
+        <li><a href="#" class="active" data-tab="bookings">My Bookings</a></li>
+        <li><a href="/book">Request New</a></li>
+        <li><a href="/" >Back to Site</a></li>
+      </ul>
+    </aside>
+
+    <main>
+      <h1 class="section-title">My Bookings</h1>
+      <p class="section-subtitle">Track the status of your appearance and meet-and-greet requests.</p>
+
+      <div id="bookings-container">
+        <p style="color:var(--text-muted)">Loading...</p>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    async function load() {
+      const user = await checkAuth();
+      if (!user) {
+        location.href = '/login';
+        return;
+      }
+      if (user.role === 'admin') {
+        location.href = '/admin';
+        return;
+      }
+      document.getElementById('welcome').textContent = `Hello, ${user.full_name}`;
+
+      const res = await fetch('/api/my-bookings');
+      const data = await res.json();
+      const container = document.getElementById('bookings-container');
+
+      if (!data.bookings?.length) {
+        container.innerHTML = `
+          <div class="card" style="text-align:center;padding:3rem">
+            <p style="color:var(--text-secondary);margin-bottom:1.5rem">You have no booking requests yet.</p>
+            <a href="/book" class="btn btn-primary">Request Your First Booking</a>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Package</th>
+                <th>Date</th>
+                <th>Price</th>
+                <th>Payment</th>
+                <th>Status</th>
+                <th>Submitted</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${data.bookings.map(b => `
+                <tr>
+                  <td>#${b.id}</td>
+                  <td>${b.package_name}</td>
+                  <td>${b.event_date || 'Flexible'}</td>
+                  <td>$${Number(b.price_usd).toLocaleString()}</td>
+                  <td>${b.payment_method === 'bitcoin' ? 'Bitcoin' : 'Bank Transfer'} (${b.payment_status})</td>
+                  <td><span class="badge badge-${b.status}">${b.status}</span></td>
+                  <td>${new Date(b.created_at).toLocaleDateString()}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    document.getElementById('logout-btn').addEventListener('click', async (e) => {
+      e.preventDefault();
+      await fetch('/api/logout', { method: 'POST' });
+      location.href = '/';
+    });
+
+    load();
+  </script>
+</body>
+</html>
